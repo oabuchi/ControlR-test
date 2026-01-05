@@ -1,0 +1,176 @@
+name: controlr
+
+# These values need to be set.  You can either define these environment variables
+# on the host or supply them here directly as string literals.
+x-postgres-user: &pgUser ${ControlR_POSTGRES_USER:?error}
+x-postgres-password: &pgPassword ${ControlR_POSTGRES_PASSWORD:?error}
+x-aspire-browser-token: &aspireToken ${ControlR_ASPIRE_BROWSER_TOKEN:?error}
+
+services:
+  controlr:
+    # It's recommended to change 'latest' to a specific version tag and update manually.
+    image: bitbound/controlr:latest
+    container_name: controlr
+    restart: unless-stopped
+    depends_on:
+      - postgres
+      - aspire
+    ports:
+      - "5120:8080"
+    networks:
+      - controlr-network
+    environment:
+      # ASPNETCORE variables should *not* be changed.
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: 8080
+
+      ControlR_POSTGRES_USER: *pgUser
+      ControlR_POSTGRES_PASSWORD: *pgPassword
+      ControlR_POSTGRES_HOST: "postgres"
+
+      # Whether to make self-registration publicly available.
+      ControlR_AppOptions__EnablePublicRegistration: false
+
+      # Allows devices to self-register without requiring an installer key.
+      ControlR_AppOptions__AllowAgentsToSelfBootstrap: false
+
+      # The name that appears in TOTP authenticator apps.
+      ControlR_AppOptions__AuthenticatorIssuerName: "ControlR"
+
+      # If enabled, signing in with a passkey will effectively add the "remember me" option.
+      ControlR_AppOptions__PersistPasskeyLogin: false
+
+      # Automatically obtain Cloudflare IPs from https://www.cloudflare.com/ips-v4
+      # and add them to the KnownNetworks list for forwarded headers.
+      ControlR_AppOptions__EnableCloudflareProxySupport: false
+
+      # When enabled, bypasses KnownProxies/KnownIpNetworks checks and trusts all forwarded headers
+      # from the reverse proxy.  Only enable this in secure environments where the reverse proxy
+      # is guaranteed to be the only source of incoming traffic.
+      ControlR_AppOptions__EnableNetworkTrust: false
+
+      # Add an Azure Monitor connection string to enable exporting of OpenTelemetry data to Azure.
+      #ControlR_AzureMonitor__ConnectionString:
+
+      # Add an OTLP endpoint URL to enable exporting of OpenTelemetry data to an OTLP endpoint.
+      ControlR_OTLP_ENDPOINT_URL: "http://aspire:18889"
+
+      # Set the minimum level for logs sent to OTLP exporter and/or Azure Monitor.
+      ControlR_Logging__LogLevel__Default: Information
+
+      # The log level to use for HttpLogging middleware (when it's enabled).
+      ControlR_Logging__LogLevel__Microsoft.AspNetCore.HttpLogging: Information
+
+      # The log level for ForwardedHeadersMiddleware, among others. When set to debug,
+      # this will log when a reverse proxy isn't trusted, which can help troubleshoot misconfigurations.
+      ControlR_Logging__LogLevel__Microsoft.AspNetCore.HttpOverrides: Debug
+
+      # For debugging.  When enabled, extra logs will be written for all HTTP requests and responses.
+      # https://learn.microsoft.com/en-us/aspnet/core/fundamentals/http-logging
+      ControlR_AppOptions__UseHttpLogging: false
+
+      # ===============================
+      # Key Protection Options
+      # ===============================
+      # Configure X.509 certificate-based encryption for Data Protection keys at rest.
+      # Without configuration, keys are not encrypted (not recommended for production).
+
+      # When true, Data Protection keys will be encrypted using the certificate specified below.
+      # An exception will be thrown at startup if the certificate is not configured or doesn't exist.
+      ControlR_KeyProtectionOptions__EncryptKeys: false
+
+      # The file path to a PFX (.pfx) certificate file for key encryption.
+      # Mount the certificate file into the container and provide the container path here.
+      #ControlR_KeyProtectionOptions__CertificatePath:
+
+      # The password for the PFX certificate file (if password-protected).
+      # Leave empty if the PFX file has no password.
+      #ControlR_KeyProtectionOptions__CertificatePassword:
+
+      # The Gateway IP here must match the IP address used by the Docker gateway.
+      ControlR_AppOptions__DockerGatewayIp: "::ffff:172.29.0.1"
+
+      # The maximum allowed file size for transfers in the remote File System component.
+      # Set to 0 or less for no limit.  Default is 100MB.
+      ControlR_AppOptions__MaxFileTransferSize: 104857600
+
+      # Whether users must confirm their email address before being allowed to log in.
+      # If true, you must also configure SMTP settings below.
+      ControlR_AppOptions__RequireUserEmailConfirmation: true
+
+      # Disable all email sending from the application.
+      ControlR_AppOptions__DisableEmailSending: false
+
+      # SMTP settings are used for sending account-related emails, such as
+      # account confirmation and password reset emails.  As of this writing,
+      # emails are only used for Microsoft's Identity system.
+      ControlR_AppOptions__SmtpDisplayName: ""
+      ControlR_AppOptions__SmtpEmail: ""
+      ControlR_AppOptions__SmtpHost: ""
+      ControlR_AppOptions__SmtpLocalDomain: ""
+      ControlR_AppOptions__SmtpCheckCertificateRevocation: true
+      ControlR_AppOptions__SmtpPassword: ""
+      ControlR_AppOptions__SmtpPort: 587
+      ControlR_AppOptions__SmtpUserName: ""
+
+      # Uncomment and add an entry for each proxy that will be forwarding traffic
+      # to ControlR.  The app will not work correctly if this isn't done or if the
+      # forwarded headers are not in the correct format.
+      # See the docs for more details:
+      # https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer
+      #ControlR_AppOptions__KnownProxies__0:
+
+      #ControlR_AppOptions__KnownNetworks__0:
+
+      # To enable Microsoft account login, create an App Registration in Azure and
+      # set the values below. Instructions can be found here:
+      # https://learn.microsoft.com/en-us/aspnet/core/security/authentication/social/microsoft-logins
+      #ControlR_AppOptions__MicrosoftClientId: ""
+      #ControlR_AppOptions__MicrosoftClientSecret: ""
+
+      # To enable GitHub login, create an OAuth app in GitHub set the values below.
+      # Instructions can be found here:
+      # https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
+      #ControlR_AppOptions__GitHubClientId: ""
+      #ControlR_AppOptions__GitHubClientSecret: ""
+
+  postgres:
+    image: postgres:18
+    container_name: postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    networks:
+      - controlr-network
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    environment:
+      POSTGRES_USER: *pgUser
+      POSTGRES_PASSWORD: *pgPassword
+      POSTGRES_DB: controlr
+
+  aspire:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:9.2
+    container_name: aspire
+    restart: unless-stopped
+    ports:
+      - "18888:18888"
+    expose:
+      - "18889"
+    networks:
+      - controlr-network
+    environment:
+      DOTNET_DASHBOARD_OTLP_ENDPOINT_URL: "http://aspire:18889"
+      Dashboard__Frontend__BrowserToken: *aspireToken
+
+volumes:
+  postgres-data:
+    name: "postgres-data"
+
+networks:
+  controlr-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.29.0.0/16
+          gateway: 172.29.0.1

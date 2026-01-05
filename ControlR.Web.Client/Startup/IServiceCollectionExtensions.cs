@@ -1,0 +1,66 @@
+using ControlR.Libraries.Shared.Hubs.Clients;
+using ControlR.Libraries.Shared.Services.Buffers;
+using ControlR.Libraries.Signalr.Client.Extensions;
+using ControlR.Web.Client.StateManagement.DeviceAccess;
+using ControlR.Web.Client.StateManagement.Stores;
+using Microsoft.AspNetCore.SignalR.Client;
+using MudBlazor.Services;
+
+namespace ControlR.Web.Client.Startup;
+
+public static class ServiceCollectionExtensions
+{
+  internal static IServiceCollection AddControlrWebClient(this IServiceCollection services)
+  {
+    services.AddMudServices(config =>
+    {
+      config.SnackbarConfiguration.PositionClass = Defaults.Classes.Position.BottomRight;
+      config.SnackbarConfiguration.HideTransitionDuration = 100;
+    });
+
+    services.AddHttpClient<IDownloadsApi, DownloadsApi>();
+
+    if (OperatingSystem.IsBrowser())
+    {
+      services.AddScoped<IAppEnvironment, BrowserAppEnvironment>();
+    }
+    else
+    {
+      services.AddScoped<IAppEnvironment, ServerAppEnvironment>();
+    }
+
+    services.AddSingleton(TimeProvider.System);
+    services.AddLazyInjection();
+    services.AddScoped<IMessenger, WeakReferenceMessenger>();
+    services.AddScoped<ITenantSettingsProvider, TenantSettingsProvider>();
+    services.AddScoped<IBusyCounter, BusyCounter>();
+    services.AddScoped<ISystemEnvironment, SystemEnvironment>();
+    services.AddScoped<IHubConnector, HubConnector>();
+    services.AddScoped<IDeviceContentWindowStore, DeviceContentWindowStore>();
+    services.AddScoped<IMemoryProvider, MemoryProvider>();
+    services.AddScoped<IWaiter, Waiter>();
+    services.AddScoped<IRetryer, Retryer>();
+    services.AddScoped<IClipboardManager, ClipboardManager>();
+    services.AddScoped<IScreenWake, ScreenWake>();
+    services.AddScoped<ISessionStorageAccessor, SessionStorageAccessor>();
+    services.AddScoped<ILocalStorageAccessor, LocalStorageAccessor>();
+    services.AddScoped<IDeviceState, DeviceState>();
+    services.AddScoped<IRemoteControlState, RemoteControlState>();
+    services.AddScoped<ITerminalState, TerminalState>();
+    services.AddScoped<IChatState, ChatState>();
+    services.AddScoped<IViewerRemoteControlStream, ViewerRemoteControlStream>();
+    services.AddTransient<IJsInterop, JsInterop>();
+    services.AddTransient<IHubConnectionBuilder, HubConnectionBuilder>();
+
+    services.AddScoped<IDeviceStore, DeviceStore>();
+    services.AddScoped<IUserTagStore, UserTagStore>();
+    services.AddScoped<IAdminTagStore, AdminTagStore>();
+    services.AddScoped<IUserStore, UserStore>();
+    services.AddScoped<IRoleStore, RoleStore>();
+    services.AddScoped<IInviteStore, InviteStore>();
+
+    services.AddStronglyTypedSignalrClient<IViewerHub, IViewerHubClient, ViewerHubClient>(ServiceLifetime.Scoped);
+
+    return services;
+  }
+}
